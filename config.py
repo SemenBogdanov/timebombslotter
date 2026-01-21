@@ -41,6 +41,11 @@ class Config:
             missing.append('DB_URI')
         if not cls.ADMIN_ID:
             missing.append('ADMIN_ID')
+        else:
+            try:
+                int(cls.ADMIN_ID)
+            except (TypeError, ValueError):
+                missing.append('ADMIN_ID (must be a valid integer)')
         
         if missing:
             raise ValueError(

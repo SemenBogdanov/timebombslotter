@@ -53,8 +53,80 @@ cp .env.example .env
 
 ## Запуск
 
+### Локальный запуск
+
 ```bash
 python bot.py
+```
+
+### Запуск с Docker
+
+1. Убедитесь, что у вас установлены Docker и Docker Compose
+
+2. Создайте файл `.env` на основе `.env.example`:
+```bash
+cp .env.example .env
+```
+
+3. Заполните переменные окружения в файле `.env`:
+   - `TOKEN` - токен вашего Telegram бота (получить у @BotFather)
+   - `ADMIN_ID` - ваш Telegram ID
+   - `DB_URI` - URI подключения к PostgreSQL (для Docker: `postgresql://timebomb:your_secure_password@db:5432/timebombslotter`)
+   - `POSTGRES_USER` - пользователь PostgreSQL (по умолчанию: `timebomb`)
+   - `POSTGRES_PASSWORD` - пароль PostgreSQL
+   - `POSTGRES_DB` - имя базы данных (по умолчанию: `timebombslotter`)
+
+4. Запустите контейнеры:
+```bash
+docker compose up --build
+```
+
+5. Для запуска в фоновом режиме:
+```bash
+docker compose up -d --build
+```
+
+6. Просмотр логов:
+```bash
+docker compose logs -f bot
+```
+
+7. Остановка:
+```bash
+docker compose down
+```
+
+**Примечание:** При первом запуске база данных автоматически инициализируется скриптом `init.sql`.
+
+## Структура ролей пользователей
+
+- **supadmin**: полный доступ, может аппрувить пользователей и назначать админов
+- **admin**: полный доступ, может аппрувить пользователей
+- **premuser**: расширенный доступ (управление календарями), без аппрува
+- **user**: обычный пользователь, может бронировать доступные слоты
+- **nobody**: пользователь, ожидающий подтверждения (нет доступа к функционалу)
+
+## Health check
+
+Бот поднимает простой HTTP health-check сервер:
+- Порт по умолчанию: `8000` (можно изменить через переменную окружения `HEALTHCHECK_PORT`)
+- Эндпоинт: `GET /health` возвращает `200 OK` и тело `OK`
+
+Это удобно использовать в Docker / Kubernetes для liveness/readiness-проб.
+
+## Запуск тестов
+
+Для запуска тестов используется `pytest`:
+
+```bash
+pytest
+```
+
+Или через `Makefile`:
+
+```bash
+make test       # запустить все тесты
+make test-cov   # запустить тесты с отчётом покрытие в html/
 ```
 
 ## База данных

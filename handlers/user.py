@@ -16,7 +16,7 @@ from services.user_service import UserService
 from services.calendar_service import CalendarService
 from services.booking_service import BookingService
 from services.notification_service import NotificationService
-from middleware import user_required
+from middleware import user_required, rate_limit_check
 from utils.formatters import format_slot_time_range, format_datetime
 
 logger = logging.getLogger(__name__)
@@ -293,6 +293,7 @@ def register_user_handlers(
         isinstance(user_states.get(message.from_user.id), dict) and
         user_states.get(message.from_user.id, {}).get('action') == 'booking_description'
     ))
+    @rate_limit_check
     def process_booking_description(message: telebot.types.Message):
         """Обработка описания задачи и создание бронирования"""
         user_id = message.from_user.id

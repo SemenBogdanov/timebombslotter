@@ -1,4 +1,3 @@
--- Создание таблицы users
 CREATE TABLE IF NOT EXISTS users (
     id SERIAL PRIMARY KEY,
     telegram_id BIGINT UNIQUE NOT NULL,
@@ -7,8 +6,10 @@ CREATE TABLE IF NOT EXISTS users (
     last_name VARCHAR(255),
     is_admin BOOLEAN DEFAULT FALSE,
     status VARCHAR(50) DEFAULT 'pending',
+    role VARCHAR(20) DEFAULT 'nobody',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT valid_user_role CHECK (role IN ('supadmin', 'admin', 'premuser', 'user', 'nobody'))
 );
 
 -- Создание таблицы calendars
@@ -65,6 +66,7 @@ CREATE TABLE IF NOT EXISTS calendar_permissions (
 
 -- Создание индексов для оптимизации запросов
 CREATE INDEX IF NOT EXISTS idx_users_telegram_id ON users(telegram_id);
+CREATE INDEX IF NOT EXISTS idx_users_role ON users(role);
 CREATE INDEX IF NOT EXISTS idx_calendars_owner_id ON calendars(owner_id);
 CREATE INDEX IF NOT EXISTS idx_calendars_access_type ON calendars(access_type);
 CREATE INDEX IF NOT EXISTS idx_slots_calendar_id ON slots(calendar_id);

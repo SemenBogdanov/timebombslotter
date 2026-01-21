@@ -11,6 +11,9 @@ import os
 import sys
 import time
 import fcntl
+import signal
+import threading
+from http.server import HTTPServer, BaseHTTPRequestHandler
 from typing import Dict, Any
 
 import requests
@@ -227,7 +230,50 @@ def main():
     
     # Создаем приложение
     bot, db, services = create_app()
-    
+
+    # Простой HTTP health-check сервер (опционально, для Docker/Kubernetes)
+    class HealthHandler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path == '/health':
+                self.send_response(200)
+                self.send_header('Content-type', 'text/plain; charset=utf-8')
+                self.end_headers()
+                self.wfile.write(b'OK')
+            else:
+                self.send_response(404)
+                self.end_headers()
+
+        # Отключаем стандартный лог HTTP-сервера, чтобы не засорять логи бота
+        def log_message(self, format, *args):
+            return
+
+    def run_health_server():
+        try:
+            port = int(os.getenv('HEALTHCHECK_PORT', '8000'))
+            server = HTTPServer(('0.0.0.0', port), HealthHandler)
+            logger.info(f"Health check сервер запущен на порту {port} (GET /health)")
+            server.serve_forever()
+        except Exception as e:
+            logger.error(f"Не удалось запустить health check сервер: {e}")
+
+    # Запускаем health-check сервер в отдельном потоке
+    threading.Thread(target=run_health_server, daemon=True).start()
+
+    # Флаг для корректной остановки
+    stop_flag = {'stop': False}
+
+    # Обработчик сигналов
+    def signal_handler(signum, frame):
+        logger.info(f"Получен сигнал {signum}, останавливаю бота...")
+        stop_flag['stop'] = True
+        try:
+            bot.stop_polling()
+        except Exception as e:
+            logger.error(f"Ошибка при остановке polling: {e}")
+
+    signal.signal(signal.SIGINT, signal_handler)
+    signal.signal(signal.SIGTERM, signal_handler)
+
     try:
         while True:
             try:
@@ -237,22 +283,35 @@ def main():
                     long_polling_timeout=30
                 )
             except KeyboardInterrupt:
-                logger.info("Бот остановлен пользователем")
+                logger.info("Бот остановлен пользователем (KeyboardInterrupt)")
                 break
             except (requests.exceptions.ReadTimeout, requests.exceptions.ConnectionError) as e:
+                if stop_flag['stop']:
+                    logger.info("Получен сигнал остановки, выходим из цикла polling")
+                    break
                 logger.warning(f"Таймаут или ошибка подключения к Telegram API: {e}")
                 logger.info("Переподключение через 5 секунд...")
                 time.sleep(5)
                 continue
             except Exception as e:
+                if stop_flag['stop']:
+                    logger.info("Получен сигнал остановки, выходим из цикла polling после ошибки")
+                    break
                 logger.error(f"Неожиданная ошибка при работе бота: {e}")
                 logger.info("Переподключение через 10 секунд...")
                 time.sleep(10)
                 continue
+
+            # Если polling завершился без исключения и установлен флаг остановки — выходим
+            if stop_flag['stop']:
+                logger.info("Polling завершен, флаг остановки установлен, выходим")
+                break
+    except KeyboardInterrupt:
+        logger.info("Бот остановлен пользователем (внешний KeyboardInterrupt)")
     finally:
         release_lock(lock_file, lock_file_path)
         db.close()
-        logger.info("Блокировка освобождена, бот остановлен")
+        logger.info("Ресурсы освобождены, бот остановлен")
 
 
 if __name__ == '__main__':

@@ -88,6 +88,12 @@ class DatabaseManager:
                         return result
                     return None
         except Exception as e:
+            # Логируем контекст SQL-запроса для упрощения отладки
+            query_preview = (query or '').replace('\n', ' ')[:100] if query else ''
+            logger.error(
+                f"Ошибка SQL запроса: '{query_preview}...' "
+                f"Параметры: {params}. Ошибка: {e}"
+            )
             raise
     
     def execute_one(self, query: str, params: Optional[tuple] = None) -> Optional[Dict[str, Any]]:
@@ -1016,7 +1022,8 @@ class DatabaseManager:
         """Применение миграций для существующих баз данных"""
         migrations = [
             'migration_add_calendar_settings.sql',
-            'migration_calendar_permissions.sql'
+            'migration_calendar_permissions.sql',
+            'migration_user_roles.sql',
         ]
         
         try:

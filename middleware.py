@@ -181,3 +181,28 @@ def get_user_status(user_id: int) -> Optional[str]:
 def is_user_active(user_id: int) -> bool:
     """Проверка активности (для обратной совместимости)"""
     return can_book_slots(user_id)
+
+
+# === Rate Limiting ===
+
+def rate_limit_check(func: F) -> F:
+    """Декоратор для проверки rate limit"""
+    @functools.wraps(func)
+    def wrapper(message: telebot.types.Message, *args: Any, **kwargs: Any) -> Any:
+        from utils.rate_limiter import rate_limiter
+        
+        user_id = message.from_user.id
+        allowed, wait_time = rate_limiter.is_allowed(user_id)
+        
+        if not allowed:
+            logger.warning(f"Rate limit превышен для пользователя {user_id}, ожидание {wait_time} сек.")
+            if bot_instance:
+                bot_instance.reply_to(
+                    message, 
+                    f"⚠️ Слишком много запросов. Подождите {wait_time} сек."
+                )
+            return None
+        
+        return func(message, *args, **kwargs)
+    
+    return cast(F, wrapper)

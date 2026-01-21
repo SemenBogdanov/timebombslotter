@@ -22,6 +22,7 @@ from services.user_service import UserService
 from services.calendar_service import CalendarService
 from services.booking_service import BookingService
 from date_parser import DateParser
+from middleware import rate_limit_check
 from utils.formatters import (
     format_datetime, 
     format_time, 
@@ -299,6 +300,7 @@ def register_admin_handlers(
         message.from_user.id in user_states and 
         user_states.get(message.from_user.id) == 'waiting_calendar_name'
     ))
+    @rate_limit_check
     def process_calendar_name(message: telebot.types.Message):
         """Обработка названия календаря"""
         if not user_service.has_full_access(message.from_user.id):
@@ -355,6 +357,7 @@ def register_admin_handlers(
         isinstance(user_states.get(message.from_user.id), dict) and
         user_states.get(message.from_user.id, {}).get('action') == 'adding_slot'
     ))
+    @rate_limit_check
     def process_slot_datetime(message: telebot.types.Message):
         """Обработка даты и времени слота"""
         if not user_service.has_full_access(message.from_user.id):
